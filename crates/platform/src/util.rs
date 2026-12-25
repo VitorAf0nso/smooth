@@ -142,9 +142,10 @@ pub struct SystemLook {
     pub transparency: bool,
     pub animations: bool,
     pub h24: bool,
-    pub polish: bool,
+    pub language: smooth_core::i18n::Language,
 }
 pub fn system_look() -> SystemLook {
+    use smooth_core::i18n::Language;
     const P: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     unsafe {
         let mut anim = BOOL(1);
@@ -157,7 +158,14 @@ pub fn system_look() -> SystemLook {
             transparency: reg_u32(HKEY_CURRENT_USER, P, "EnableTransparency") != Some(0),
             animations: anim.as_bool(),
             h24,
-            polish: windows::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff == 0x15 || text(&lang).starts_with("pl"),
+            // What Windows itself is shown in; failing that, the language of dates and numbers.
+            language: match (windows::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff, text(&lang).get(..2)) {
+                (0x15, _) => Language::Polish,
+                (0x16, _) => Language::Portuguese,
+                (_, Some("pl")) => Language::Polish,
+                (_, Some("pt")) => Language::Portuguese,
+                _ => Language::English,
+            },
         }
     }
 }
